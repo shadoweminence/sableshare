@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SableShare - P2P File Sharing</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🦊 SableShare</h1>
+            <p>Secure Peer-to-Peer File Sharing</p>
+        </header>
+
+        <div class="connection-section">
+            <div class="user-info">
+                <label>Your ID:</label>
+                <input type="text" id="userId" readonly>
+                <button onclick="copyUserId()">Copy</button>
+            </div>
+            
+           <div class="connect-form">
+            <input type="text" id="peerId" placeholder="Enter peer's ID">
+            <button onclick="connectToPeer()">Connect</button>
+            <button onclick="disconnectPeer()" style="background: #dc2626;">Disconnect</button>
+        </div>
+            
+            <div id="connectionStatus" class="status">Disconnected</div>
+            
+            <!-- Add connection state indicator -->
+            <div id="dataChannelStatus" class="status hidden">
+                Data Channel: <span id="channelState">Closed</span>
+            </div>
+        </div>
+        
+
+        <div class="file-section hidden" id="fileSection">
+            <h3>File Transfer</h3>
+            <input type="file" id="fileInput">
+            <button onclick="sendFile()">Send File</button>
+            
+           <!-- Replace the progress container in your existing HTML -->
+<div class="progress-bars">
+    <div class="progress-group">
+        <span class="progress-label">Send Progress</span>
+        <div class="progress-bar">
+            <div class="progress-fill" id="sendProgress"></div>
+            <span class="progress-text" id="sendProgressText">0%</span>
+        </div>
+    </div>
+    <div class="progress-group">
+        <span class="progress-label">Receive Progress</span>
+        <div class="progress-bar">
+            <div class="progress-fill" id="receiveProgress"></div>
+            <span class="progress-text" id="receiveProgressText">0%</span>
+        </div>
+    </div>
+</div>
+
+<div class="file-info hidden" id="fileInfo">
+    <h4>Current Transfer</h4>
+    <div class="transfer-stats">
+        <div class="stat-item">
+            <span>File:</span>
+            <span id="currentFileName">-</span>
+        </div>
+        <div class="stat-item">
+            <span>Size:</span>
+            <span id="currentFileSize">-</span>
+        </div>
+        <div class="stat-item">
+            <span>Chunks:</span>
+            <span id="currentFileChunks">-</span>
+        </div>
+        <div class="stat-item">
+            <span>Speed:</span>
+            <span id="transferSpeed">-</span>
+        </div>
+    </div>
+</div>
+
+            <div class="received-files">
+                <h4>Received Files</h4>
+                <div id="receivedFiles"></div>
+            </div>
+        </div>
+
+        <div class="theme-toggle">
+            <button onclick="toggleTheme()">🌙 Dark Mode</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
