@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SableShare - Peer-to-Peer File Sharing</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="styles/style.css">
 </head>
-<body>
-    <!-- Preloader (Page 48) -->
+<body data-theme="light">
+    <!-- Preloader -->
     <div id="preloader" class="preloader">
         <div class="preloader-content">
             <h1>🦊 SableShare</h1>
@@ -31,7 +31,7 @@
 
         <!-- Main Content Area -->
         <main class="main-content">
-            <!-- Landing Page Section (Page 48) -->
+            <!-- Landing Page Section -->
             <section id="landingSection" class="section landing-section">
                 <div class="landing-content">
                     <div class="connection-card">
@@ -53,21 +53,13 @@
                             </div>
                         </div>
 
-                        <!-- Register/Submit Section (Page 48) -->
-                        <div class="register-section">
-                            <div class="input-group">
-                                <input type="text" placeholder="Register in" class="register-input">
-                                <button class="submit-btn">Submit</button>
-                            </div>
-                        </div>
-
                         <div id="connectionStatus" class="connection-status disconnected">
                             <span class="status-icon">●</span>
                             <span class="status-text">Disconnected</span>
                         </div>
                     </div>
 
-                    <!-- About Section (Page 49) -->
+                    <!-- About Section -->
                     <div class="about-section">
                         <h3>About SableShare</h3>
                         <p>Secure, fast, and direct peer-to-peer file sharing using WebRTC technology. No servers, no compression, just direct transfers.</p>
@@ -75,19 +67,19 @@
                 </div>
             </section>
 
-            <!-- File Transfer Section (Pages 50-52) -->
+            <!-- File Transfer Section -->
             <section id="fileTransferSection" class="section file-transfer-section hidden">
                 <div class="transfer-container">
                     <!-- Peer Info -->
                     <div class="peer-info">
                         <div class="peer-status">
                             <span class="peer-icon">🔗</span>
-                            <span>Connected to: <strong id="connectedPeerName">UXFOMP</strong></span>
+                            <span>Connected to: <strong id="connectedPeerName">-</strong></span>
                         </div>
                         <button onclick="disconnectPeer()" class="disconnect-btn">Disconnect</button>
                     </div>
 
-                    <!-- Send File Section (Page 50) -->
+                    <!-- Send File Section -->
                     <div class="send-file-section">
                         <h3>Select a file to Send</h3>
                         <div class="file-input-area">
@@ -99,7 +91,7 @@
                             <button onclick="sendFile()" class="send-file-btn">Send File</button>
                         </div>
 
-                        <!-- Progress Bars (Pages 51-52) -->
+                        <!-- Progress Bars -->
                         <div class="progress-section">
                             <div class="progress-item">
                                 <span class="progress-label">Send progress:</span>
@@ -140,17 +132,17 @@
                     <div class="receive-section">
                         <h3>Received Files</h3>
                         <div id="receivedFiles" class="received-files-list">
-                            <!-- Files will appear here -->
+                            <div class="no-files">No files received yet</div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Receive Request Modal (Page 51) -->
+            <!-- Receive Request Modal -->
             <div id="receiveRequestModal" class="modal hidden">
                 <div class="modal-content">
-                    <h3>Receive request from <span id="requestPeerId">UXFOMP</span></h3>
-                    <p>Do you want to download <span id="requestFileName">ViberSetup.exe</span>?</p>
+                    <h3>Receive request from <span id="requestPeerId">-</span></h3>
+                    <p>Do you want to download <span id="requestFileName">-</span>?</p>
                     <div class="modal-actions">
                         <button onclick="acceptFileTransfer()" class="accept-btn">Accept</button>
                         <button onclick="rejectFileTransfer()" class="reject-btn">Reject</button>
@@ -159,15 +151,19 @@
             </div>
         </main>
 
-        <!-- Footer (like PDF screenshots) -->
+        <!-- Footer -->
         <footer class="app-footer">
-            <p>Activate Windows</p>
-            <p>Go to Settings to activate Windows</p>
+            <p>SableShare - Secure Peer-to-Peer File Sharing</p>
         </footer>
     </div>
 
-    <!-- LOAD SOCKET.IO FIRST, THEN YOUR APP -->
+    <!-- LOAD SOCKET.IO FIRST, THEN YOUR MODULES -->
     <script src="/socket.io/socket.io.js"></script>
-    <script src="app.js"></script>
+    <script src="modules/connection-manager.js"></script>
+    <script src="modules/file-transfer.js"></script>
+    <script src="modules/webrtc-integration.js"></script>
+    <script src="modules/signaling.js"></script>
+    <script src="modules/ui-manager.js"></script>
+    <script src="modules/main.js"></script>
 </body>
 </html>
