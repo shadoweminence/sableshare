@@ -3,94 +3,170 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SableShare - P2P File Sharing</title>
+    <title>SableShare - Peer-to-Peer File Sharing</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <header>
+    <!-- Preloader (Page 48) -->
+    <div id="preloader" class="preloader">
+        <div class="preloader-content">
             <h1>🦊 SableShare</h1>
-            <p>Secure Peer-to-Peer File Sharing</p>
+            <p class="tagline">Get Ready to Share, Wirelessly</p>
+            <div class="loading-spinner"></div>
+        </div>
+    </div>
+
+    <!-- Main App (hidden until preloader finishes) -->
+    <div id="app" class="app-container hidden">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <h1 class="logo">🦊 SableShare</h1>
+                <p class="subtitle">The easiest way to transfer files across devices</p>
+            </div>
+            <div class="theme-toggle">
+                <button onclick="toggleTheme()" class="theme-btn">🌙 Dark Mode</button>
+            </div>
         </header>
 
-        <div class="connection-section">
-            <div class="user-info">
-                <label>Your ID:</label>
-                <input type="text" id="userId" readonly>
-                <button onclick="copyUserId()">Copy</button>
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Landing Page Section (Page 48) -->
+            <section id="landingSection" class="section landing-section">
+                <div class="landing-content">
+                    <div class="connection-card">
+                        <h2>Open SableShare on other devices to send files</h2>
+                        
+                        <div class="user-id-section">
+                            <label>Your Unique ID:</label>
+                            <div class="input-group">
+                                <input type="text" id="userId" readonly class="id-input">
+                                <button onclick="copyUserId()" class="copy-btn">Copy</button>
+                            </div>
+                        </div>
+
+                        <div class="connect-section">
+                            <h3>Connect to Peer</h3>
+                            <div class="input-group">
+                                <input type="text" id="peerId" placeholder="Enter peer's unique ID" class="peer-input">
+                                <button onclick="connectToPeer()" class="connect-btn">Connect</button>
+                            </div>
+                        </div>
+
+                        <!-- Register/Submit Section (Page 48) -->
+                        <div class="register-section">
+                            <div class="input-group">
+                                <input type="text" placeholder="Register in" class="register-input">
+                                <button class="submit-btn">Submit</button>
+                            </div>
+                        </div>
+
+                        <div id="connectionStatus" class="connection-status disconnected">
+                            <span class="status-icon">●</span>
+                            <span class="status-text">Disconnected</span>
+                        </div>
+                    </div>
+
+                    <!-- About Section (Page 49) -->
+                    <div class="about-section">
+                        <h3>About SableShare</h3>
+                        <p>Secure, fast, and direct peer-to-peer file sharing using WebRTC technology. No servers, no compression, just direct transfers.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- File Transfer Section (Pages 50-52) -->
+            <section id="fileTransferSection" class="section file-transfer-section hidden">
+                <div class="transfer-container">
+                    <!-- Peer Info -->
+                    <div class="peer-info">
+                        <div class="peer-status">
+                            <span class="peer-icon">🔗</span>
+                            <span>Connected to: <strong id="connectedPeerName">UXFOMP</strong></span>
+                        </div>
+                        <button onclick="disconnectPeer()" class="disconnect-btn">Disconnect</button>
+                    </div>
+
+                    <!-- Send File Section (Page 50) -->
+                    <div class="send-file-section">
+                        <h3>Select a file to Send</h3>
+                        <div class="file-input-area">
+                            <input type="file" id="fileInput" class="file-input">
+                            <label for="fileInput" class="file-input-label">
+                                <span class="file-icon">📎</span>
+                                Choose File
+                            </label>
+                            <button onclick="sendFile()" class="send-file-btn">Send File</button>
+                        </div>
+
+                        <!-- Progress Bars (Pages 51-52) -->
+                        <div class="progress-section">
+                            <div class="progress-item">
+                                <span class="progress-label">Send progress:</span>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="sendProgress"></div>
+                                    <span class="progress-text" id="sendProgressText">0%</span>
+                                </div>
+                            </div>
+                            <div class="progress-item">
+                                <span class="progress-label">Receive progress:</span>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="receiveProgress"></div>
+                                    <span class="progress-text" id="receiveProgressText">0%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- File Info -->
+                        <div class="file-info hidden" id="fileInfo">
+                            <div class="file-stats">
+                                <div class="stat">
+                                    <span>File:</span>
+                                    <span id="currentFileName">-</span>
+                                </div>
+                                <div class="stat">
+                                    <span>Size:</span>
+                                    <span id="currentFileSize">-</span>
+                                </div>
+                                <div class="stat">
+                                    <span>Chunks:</span>
+                                    <span id="currentFileChunks">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Receive Section -->
+                    <div class="receive-section">
+                        <h3>Received Files</h3>
+                        <div id="receivedFiles" class="received-files-list">
+                            <!-- Files will appear here -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Receive Request Modal (Page 51) -->
+            <div id="receiveRequestModal" class="modal hidden">
+                <div class="modal-content">
+                    <h3>Receive request from <span id="requestPeerId">UXFOMP</span></h3>
+                    <p>Do you want to download <span id="requestFileName">ViberSetup.exe</span>?</p>
+                    <div class="modal-actions">
+                        <button onclick="acceptFileTransfer()" class="accept-btn">Accept</button>
+                        <button onclick="rejectFileTransfer()" class="reject-btn">Reject</button>
+                    </div>
+                </div>
             </div>
-            
-           <div class="connect-form">
-            <input type="text" id="peerId" placeholder="Enter peer's ID">
-            <button onclick="connectToPeer()">Connect</button>
-            <button onclick="disconnectPeer()" style="background: #dc2626;">Disconnect</button>
-        </div>
-            
-            <div id="connectionStatus" class="status">Disconnected</div>
-            
-            <!-- Add connection state indicator -->
-            <div id="dataChannelStatus" class="status hidden">
-                Data Channel: <span id="channelState">Closed</span>
-            </div>
-        </div>
-        
+        </main>
 
-        <div class="file-section hidden" id="fileSection">
-            <h3>File Transfer</h3>
-            <input type="file" id="fileInput">
-            <button onclick="sendFile()">Send File</button>
-            
-           <!-- Replace the progress container in your existing HTML -->
-<div class="progress-bars">
-    <div class="progress-group">
-        <span class="progress-label">Send Progress</span>
-        <div class="progress-bar">
-            <div class="progress-fill" id="sendProgress"></div>
-            <span class="progress-text" id="sendProgressText">0%</span>
-        </div>
-    </div>
-    <div class="progress-group">
-        <span class="progress-label">Receive Progress</span>
-        <div class="progress-bar">
-            <div class="progress-fill" id="receiveProgress"></div>
-            <span class="progress-text" id="receiveProgressText">0%</span>
-        </div>
-    </div>
-</div>
-
-<div class="file-info hidden" id="fileInfo">
-    <h4>Current Transfer</h4>
-    <div class="transfer-stats">
-        <div class="stat-item">
-            <span>File:</span>
-            <span id="currentFileName">-</span>
-        </div>
-        <div class="stat-item">
-            <span>Size:</span>
-            <span id="currentFileSize">-</span>
-        </div>
-        <div class="stat-item">
-            <span>Chunks:</span>
-            <span id="currentFileChunks">-</span>
-        </div>
-        <div class="stat-item">
-            <span>Speed:</span>
-            <span id="transferSpeed">-</span>
-        </div>
-    </div>
-</div>
-
-            <div class="received-files">
-                <h4>Received Files</h4>
-                <div id="receivedFiles"></div>
-            </div>
-        </div>
-
-        <div class="theme-toggle">
-            <button onclick="toggleTheme()">🌙 Dark Mode</button>
-        </div>
+        <!-- Footer (like PDF screenshots) -->
+        <footer class="app-footer">
+            <p>Activate Windows</p>
+            <p>Go to Settings to activate Windows</p>
+        </footer>
     </div>
 
+    <!-- LOAD SOCKET.IO FIRST, THEN YOUR APP -->
     <script src="/socket.io/socket.io.js"></script>
     <script src="app.js"></script>
 </body>

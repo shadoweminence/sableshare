@@ -10,6 +10,32 @@ const io = socketIo(server);
 
 app.use(express.static('public'));
 
+// ADD BACKEND API ENDPOINTS (Page 36 - Backend API Module)
+app.get('/api/health', (req, res) => {
+    res.json({ 
+        status: 'OK', 
+        connections: connections.size,
+        timestamp: new Date().toISOString()
+    });
+});
+
+app.get('/api/users/online', (req, res) => {
+    const onlineUsers = Array.from(connections.keys());
+    res.json({ 
+        onlineUsers: onlineUsers,
+        count: onlineUsers.length
+    });
+});
+
+app.post('/api/connection/validate', express.json(), (req, res) => {
+    const { userId } = req.body;
+    const isOnline = connections.has(userId);
+    res.json({ 
+        userId: userId,
+        online: isOnline
+    });
+});
+
 const connections = new Map();
 
 io.on('connection', (socket) => {
@@ -17,15 +43,32 @@ io.on('connection', (socket) => {
 
     const userId = uuidv4();
     connections.set(userId, socket.id);
-    socket.emit('user-id', userId);
     console.log('Assigned User ID:', userId, 'to socket:', socket.id);
+
+    // Send user-id after a short delay to ensure client is ready
+    setTimeout(() => {
+        console.log('📤 Sending user-id to client:', userId);
+        socket.emit('user-id', userId);
+        console.log('✅ user-id event sent');
+    }, 500);
+
+    // Add manual user ID request handler
+    socket.on('request-user-id', () => {
+        console.log('🔄 Manual user ID request received');
+        const userEntry = Array.from(connections.entries()).find(([uid, sid]) => sid === socket.id);
+        if (userEntry) {
+            const [foundUserId] = userEntry;
+            socket.emit('user-id', foundUserId);
+            console.log('📤 Sent manual user-id:', foundUserId);
+        }
+    });
 
     socket.on('connect-to-peer', (data) => {
         console.log('Connection request from:', data.senderId, 'to:', data.target);
         const targetSocketId = connections.get(data.target);
         if (targetSocketId) {
             socket.to(targetSocketId).emit('connection-request', {
-                senderId: data.senderId // Send the userId, not socket.id
+                senderId: data.senderId
             });
             console.log(`✅ Connection request sent from ${data.senderId} to ${data.target}`);
         } else {
@@ -63,6 +106,52 @@ io.on('connection', (socket) => {
             socket.to(targetSocketId).emit('answer', {
                 sender: data.senderId,
                 answer: data.answer
+            });
+        }
+    });
+
+    // ADD FILE TRANSFER HANDLERS (Page 34 Algorithm)
+    socket.on('file-start', (data) => {
+        console.log('📁 File transfer started:', data.fileName, 'from', data.sender, 'to', data.target);
+        const targetSocketId = connections.get(data.target);
+        if (targetSocketId) {
+            socket.to(targetSocketId).emit('file-start', {
+                sender: data.sender,
+                fileId: data.fileId,
+                fileName: data.fileName,
+                fileSize: data.fileSize,
+                totalChunks: data.totalChunks,
+                chunkSize: data.chunkSize
+            });
+        }
+    });
+
+    socket.on('file-chunk', (data) => {
+        const targetSocketId = connections.get(data.target);
+        if (targetSocketId) {
+            socket.to(targetSocketId).emit('file-chunk', data);
+        }
+    });
+
+    socket.on('file-end', (data) => {
+        console.log('✅ File transfer completed:', data.fileId);
+        const targetSocketId = connections.get(data.target);
+        if (targetSocketId) {
+            socket.to(targetSocketId).emit('file-end', {
+                sender: data.sender,
+                fileId: data.fileId
+            });
+        }
+    });
+
+    socket.on('transfer-complete', (data) => {
+        console.log('📨 Transfer confirmation received for:', data.fileId);
+        const targetSocketId = connections.get(data.target);
+        if (targetSocketId) {
+            socket.to(targetSocketId).emit('transfer-complete', {
+                sender: data.sender,
+                fileId: data.fileId,
+                status: data.status
             });
         }
     });
