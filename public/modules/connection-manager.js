@@ -14,6 +14,14 @@ class ConnectionManager {
         this.uiManager = window.sableShare?.modules?.uiManager;
     }
 
+    getStatus() {
+        return {
+            userId: this.userId,
+            connectedPeerId: this.connectedPeerId,
+            isConnectionInProgress: this.isConnectionInProgress,
+            isConnected: !!this.connectedPeerId
+        };
+    }
     async initializeUser() {
         return new Promise((resolve) => {
             this.socket.on('user-id', (userId) => {

@@ -94,10 +94,16 @@ class SableShare {
         console.log('✅ Connection Manager ready - User ID:', this.modules.connectionManager.userId);
     }
 
+
+
 async initializeRemainingModules() {
     console.log('⚙️ Initializing remaining modules...');
     
     try {
+        // Initialize Chunking Manager FIRST
+        this.modules.chunkingManager = new ChunkingManager();
+        console.log('✅ Chunking Manager ready');
+        
         // Initialize WebRTC Integration
         this.modules.webRTCIntegration = new WebRTCIntegration();
         console.log('✅ WebRTC Integration ready');
@@ -110,30 +116,26 @@ async initializeRemainingModules() {
         );
         console.log('✅ Signaling ready');
         
-        // Initialize File Transfer
+        // Initialize File Transfer WITH Chunking Manager
         this.modules.fileTransfer = new FileTransfer(
             this.socket, 
-            this.modules.connectionManager
+            this.modules.connectionManager,
+            this.modules.chunkingManager  // ✅ ADD THIS
         );
         console.log('✅ File Transfer ready');
         
-        // ✅ FIX: SET UP WEBRTC DEPENDENCIES BEFORE INJECTING TO UI MANAGER
+        // Set up dependencies
         this.modules.webRTCIntegration.signaling = this.modules.signaling;
         this.modules.webRTCIntegration.connectionManager = this.modules.connectionManager;
         
-        // ✅ FIX: NOW inject dependencies into UI Manager
+        // Inject dependencies into UI Manager
         this.modules.uiManager.setConnectionManager(this.modules.connectionManager);
         this.modules.uiManager.setFileTransfer(this.modules.fileTransfer);
         
-        // ✅ FIX: VERIFY THE CALLBACKS ARE SET
-        console.log('🔍 Verifying callbacks after injection:');
-        console.log('onConnected callback set:', typeof this.modules.connectionManager.onConnected);
-        console.log('onStatusChange callback set:', typeof this.modules.connectionManager.onStatusChange);
+        // Also inject chunking manager for progress updates
+        // this.modules.uiManager.setChunkingManager(this.modules.chunkingManager);
         
-        // Set up file transfer UI integration
-        this.setupFileTransferUIHandlers();
-        
-        console.log('✅ All modules interconnected');
+        console.log('✅ All modules interconnected with enhanced chunking');
         
     } catch (error) {
         console.error('❌ Error initializing remaining modules:', error);

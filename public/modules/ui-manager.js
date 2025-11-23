@@ -24,6 +24,7 @@ class UIManager {
         window.copyUserId = () => this.handleCopyUserId();
         window.toggleTheme = () => this.handleToggleTheme();
         window.refreshUserId = () => this.handleRefreshUserId();
+        window.showAboutSection = () => this.showAboutSection();
         
         console.log('✅ UI event listeners ready');
     }
@@ -47,6 +48,7 @@ class UIManager {
         this.connectionManager.onDisconnected = () => {
             this.showLandingSection();
             this.updateConnectionStatus('Disconnected');
+            this.hideProgressSections();
         };
         
         this.connectionManager.onUserIdReceived = (userId) => {
@@ -62,6 +64,16 @@ class UIManager {
     setFileTransfer(fileTransfer) {
         this.fileTransfer = fileTransfer;
         console.log('✅ File Transfer injected into UI Manager');
+        
+        // ✅ Set up file transfer callbacks
+        if (this.fileTransfer) {
+            // Override the showFileInfo method in fileTransfer to use our UI
+            this.fileTransfer.showFileInfo = (fileName, fileSize, totalChunks) => {
+                this.showFileInfo(fileName, fileSize, totalChunks);
+            };
+            
+            console.log('✅ File Transfer callbacks set up');
+        }
     }
 
     // Update user ID display
@@ -144,11 +156,14 @@ class UIManager {
         this.connectionManager.cleanupConnection();
         this.showLandingSection();
         this.updateConnectionStatus('Disconnected');
+        this.hideProgressSections();
         alert('Disconnected from peer');
     }
 
     // Handle file send
     async handleSendFile() {
+        console.log('📤 Send file button clicked');
+        
         if (!this.fileTransfer) {
             alert('File transfer not ready yet');
             return;
@@ -161,10 +176,16 @@ class UIManager {
         }
 
         const file = fileInput.files[0];
+        console.log(`📁 Selected file: ${file.name} (${file.size} bytes)`);
         
         try {
+            // Show file info and progress sections
+            this.showFileInfo(file.name, file.size, 0);
+            
             await this.fileTransfer.sendFile(file);
+            console.log('✅ File transfer completed');
         } catch (error) {
+            console.error('❌ File transfer failed:', error);
             alert('File transfer failed: ' + error.message);
         }
     }
@@ -239,6 +260,8 @@ class UIManager {
             landingSection.classList.remove('hidden');
             fileTransferSection.classList.add('hidden');
         }
+        
+        this.hideProgressSections();
     }
 
     // Show file transfer section
@@ -260,41 +283,119 @@ class UIManager {
         }
     }
 
-    // Update progress bars
+    // ✅ FIXED: Progress bars with detailed logging
     updateSendProgress(currentChunk, totalChunks) {
-        const progress = (currentChunk / totalChunks) * 100;
+        console.log(`🎯 UI - Updating SEND progress: ${currentChunk}/${totalChunks} (${Math.round((currentChunk / totalChunks) * 100)}%)`);
+        
+        const progress = totalChunks > 0 ? (currentChunk / totalChunks) * 100 : 0;
         const progressFill = document.getElementById('sendProgress');
         const progressText = document.getElementById('sendProgressText');
+        
+        console.log('🔍 SEND Progress elements:', {
+            progressFill: !!progressFill,
+            progressText: !!progressText
+        });
         
         if (progressFill && progressText) {
             progressFill.style.width = `${progress}%`;
             progressText.textContent = `${Math.round(progress)}%`;
+            console.log(`✅ SEND Progress updated to ${progress}%`);
+        } else {
+            console.error('❌ SEND Progress elements not found!');
         }
     }
 
     updateReceiveProgress(receivedChunks, totalChunks) {
-        const progress = (receivedChunks / totalChunks) * 100;
+        console.log(`🎯 UI - Updating RECEIVE progress: ${receivedChunks}/${totalChunks} (${Math.round((receivedChunks / totalChunks) * 100)}%)`);
+        
+        const progress = totalChunks > 0 ? (receivedChunks / totalChunks) * 100 : 0;
         const progressFill = document.getElementById('receiveProgress');
         const progressText = document.getElementById('receiveProgressText');
+        
+        console.log('🔍 RECEIVE Progress elements:', {
+            progressFill: !!progressFill,
+            progressText: !!progressText
+        });
         
         if (progressFill && progressText) {
             progressFill.style.width = `${progress}%`;
             progressText.textContent = `${Math.round(progress)}%`;
+            console.log(`✅ RECEIVE Progress updated to ${progress}%`);
+        } else {
+            console.error('❌ RECEIVE Progress elements not found!');
         }
+    }
+
+    // ✅ NEW: Show/hide progress sections
+    showProgressSections() {
+        console.log('🎯 Showing progress sections...');
+        
+        const sendSection = document.getElementById('sendProgressSection');
+        const receiveSection = document.getElementById('receiveProgressSection');
+        
+        console.log('🔍 Progress sections:', {
+            sendSection: !!sendSection,
+            receiveSection: !!receiveSection
+        });
+        
+        if (sendSection) {
+            sendSection.style.display = 'block';
+            console.log('✅ Send progress section shown');
+        }
+        if (receiveSection) {
+            receiveSection.style.display = 'block';
+            console.log('✅ Receive progress section shown');
+        }
+    }
+
+    hideProgressSections() {
+        console.log('🎯 Hiding progress sections...');
+        
+        const sendSection = document.getElementById('sendProgressSection');
+        const receiveSection = document.getElementById('receiveProgressSection');
+        
+        if (sendSection) sendSection.style.display = 'none';
+        if (receiveSection) receiveSection.style.display = 'none';
+        
+        console.log('✅ Progress sections hidden');
+    }
+
+    resetProgressBars() {
+        console.log('🔄 Resetting progress bars...');
+        
+        this.updateSendProgress(0, 1);
+        this.updateReceiveProgress(0, 1);
     }
 
     // Show file info
     showFileInfo(fileName, fileSize, totalChunks) {
+        console.log(`📄 UI - Showing file info: ${fileName}, ${fileSize} bytes, ${totalChunks} chunks`);
+        
         const fileInfo = document.getElementById('fileInfo');
         const currentFileName = document.getElementById('currentFileName');
         const currentFileSize = document.getElementById('currentFileSize');
         const currentFileChunks = document.getElementById('currentFileChunks');
+        
+        console.log('🔍 File info elements:', {
+            fileInfo: !!fileInfo,
+            currentFileName: !!currentFileName,
+            currentFileSize: !!currentFileSize,
+            currentFileChunks: !!currentFileChunks
+        });
         
         if (fileInfo && currentFileName && currentFileSize && currentFileChunks) {
             currentFileName.textContent = fileName;
             currentFileSize.textContent = this.formatFileSize(fileSize);
             currentFileChunks.textContent = totalChunks;
             fileInfo.classList.remove('hidden');
+            
+            // ✅ Show progress sections when file info is shown
+            this.showProgressSections();
+            this.resetProgressBars();
+            
+            console.log('✅ File info displayed with progress sections');
+        } else {
+            console.error('❌ File info elements not found!');
         }
     }
 
@@ -366,6 +467,9 @@ class UIManager {
         console.log('Connection Status:', document.getElementById('connectionStatus'));
         console.log('Landing Section:', document.getElementById('landingSection'));
         console.log('File Transfer Section:', document.getElementById('fileTransferSection'));
+        console.log('File Info:', document.getElementById('fileInfo'));
+        console.log('Send Progress Section:', document.getElementById('sendProgressSection'));
+        console.log('Receive Progress Section:', document.getElementById('receiveProgressSection'));
         
         // Try to manually set user ID
         const userIdInput = document.getElementById('userId');
@@ -375,5 +479,77 @@ class UIManager {
         } else {
             console.error('❌ User ID input NOT found in DOM');
         }
+    }
+
+    // Test progress updates
+    testProgressUpdates() {
+        console.log('🧪 Testing progress updates...');
+        
+        // Show progress sections first
+        this.showProgressSections();
+        
+        // Test send progress
+        this.updateSendProgress(5, 10);
+        
+        // Test receive progress  
+        this.updateReceiveProgress(3, 10);
+        
+        console.log('✅ Progress test completed');
+    }
+
+    showAboutSection() {
+        const aboutHTML = `
+            <div class="about-overlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000;">
+                <div style="background: white; padding: 30px; border-radius: 10px; text-align: center; max-width: 400px;">
+                    <h2 style="color: #333; margin-bottom: 20px;">SableShare</h2>
+                    <p style="color: #666; margin-bottom: 20px;">The easiest way to transfer files across devices</p>
+                    <p style="color: #888; font-size: 14px;">Secure Peer-to-Peer File Transfer</p>
+                    <button onclick="this.closest('.about-overlay').remove()" style="margin-top: 20px; padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px;">Close</button>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', aboutHTML);
+    }
+    
+    showFileRequest(senderId, fileName, onAccept, onReject) {
+        const modalHTML = `
+            <div class="request-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000;">
+                <div style="background: white; padding: 25px; border-radius: 10px; text-align: center; max-width: 350px;">
+                    <h3 style="color: #333; margin-bottom: 15px;">File Request</h3>
+                    <p style="color: #666; margin-bottom: 10px;">Receive request from <strong>${senderId}</strong></p>
+                    <p style="color: #666; margin-bottom: 20px;">Do you want to download <strong>${fileName}</strong>?</p>
+                    <div style="display: flex; gap: 10px; justify-content: center;">
+                        <button onclick="window.currentFileRequest?.onAccept()" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 5px;">Accept</button>
+                        <button onclick="window.currentFileRequest?.onReject()" style="padding: 10px 20px; background: #dc3545; color: white; border: none; border-radius: 5px;">Reject</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', modalHTML);
+        window.currentFileRequest = { onAccept, onReject };
+    }
+    
+    showDownloadComplete(fileName) {
+        const downloadHTML = `
+            <div class="download-complete" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 25px; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.3); z-index: 1000; max-width: 400px;">
+                <h3 style="color: #28a745; margin-bottom: 15px;">✓ Download Complete!</h3>
+                <p style="color: #666; margin-bottom: 20px;">${fileName} has been successfully downloaded to your device.</p>
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 5px; text-align: left;">
+                    <h4 style="margin-bottom: 10px; color: #333;">Recent download history</h4>
+                    <ul style="color: #666; padding-left: 20px;">
+                        <li>${new Date().toLocaleString()} - ${fileName}</li>
+                    </ul>
+                </div>
+                <button onclick="this.closest('.download-complete').remove()" style="margin-top: 15px; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 5px;">OK</button>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', downloadHTML);
+    }
+    
+    removeModal() {
+        const modals = document.querySelectorAll('.request-modal, .about-overlay, .download-complete');
+        modals.forEach(modal => modal.remove());
+        window.currentFileRequest = null;
     }
 }
