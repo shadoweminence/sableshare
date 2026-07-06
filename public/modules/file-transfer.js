@@ -8,7 +8,10 @@ class FileTransfer {
         this.maxRetries = 3;
         this.retryDelays = [1000, 2000, 5000];
         
-        console.log('📁 File Transfer initialized with enhanced chunking');
+        // ✅ FIXED: Get UI manager properly
+        this.uiManager = window.sableShare?.modules?.uiManager;
+        
+        console.log('📁 File Transfer initialized with UI Manager:', !!this.uiManager);
         this.setupSocketHandlers();
     }
 
@@ -42,10 +45,8 @@ class FileTransfer {
 
         console.log(`📁 Starting file transfer: ${file.name}, Size: ${fileSize}`);
 
-        // Show file info in UI
-        if (this.showFileInfo) {
-            this.showFileInfo(file.name, fileSize, 0);
-        }
+        // ✅ FIXED: Show file info
+        this.showFileInfo(file.name, fileSize);
 
         // Store transfer metadata
         this.fileTransfers.set(fileId, {
@@ -72,29 +73,52 @@ class FileTransfer {
                 throw new Error('Failed to send file start message');
             }
 
+            // Show initial progress
+            this.updateTransferProgress(fileId, 0, 1);
+
             // Send file chunks using the chunking manager
             await this.sendFileChunks(file, fileId);
 
+            // Show completion
+            this.updateTransferProgress(fileId, 1, 1);
+            
+            console.log('✅ File transfer completed successfully');
             return fileId;
 
         } catch (error) {
             console.error('❌ File transfer failed:', error);
             this.fileTransfers.delete(fileId);
+            
+            // Show error in progress
+            this.showTransferError(error.message);
             throw error;
         }
     }
 
-    // ✅ FIXED: Enhanced chunk sending with ALL required data
+    // ✅ FIXED: Enhanced chunk sending with progress tracking
     async sendFileChunks(file, fileId) {
         const transfer = this.fileTransfers.get(fileId);
         transfer.status = 'transferring';
 
         let chunkIndex = 0;
+        let totalChunks = 0;
 
+        // First, count total chunks
+        for await (const chunk of this.chunkingManager.createFileChunks(file)) {
+            totalChunks = chunk.total;
+            break; // Just get the total
+        }
+
+        transfer.totalChunks = totalChunks;
+        console.log(`📦 Total chunks to send: ${totalChunks}`);
+
+        // Update file info with total chunks
+        this.showFileInfo(transfer.fileName, transfer.fileSize, totalChunks);
+
+        // Now send chunks with progress
         for await (const chunk of this.chunkingManager.createFileChunks(file)) {
             if (transfer.status === 'cancelled') break;
 
-            transfer.totalChunks = chunk.total;
             transfer.chunks[chunkIndex] = chunk;
 
             let retryCount = 0;
@@ -102,25 +126,20 @@ class FileTransfer {
 
             while (retryCount <= this.maxRetries && !chunkSent) {
                 try {
-                    // ✅ FIXED: Include ALL chunk data
                     const chunkMessage = {
                         type: 'file-chunk',
                         fileId: fileId,
                         chunkIndex: chunk.index,
                         totalChunks: chunk.total,
                         data: this.arrayBufferToBase64(chunk.data),
-                        checksum: chunk.checksum, // ✅ This was missing!
-                        fileName: chunk.fileName, // ✅ This was missing!
-                        fileSize: chunk.fileSize, // ✅ This was missing!
-                        size: chunk.size, // ✅ Include size too
+                        checksum: chunk.checksum,
+                        fileName: chunk.fileName,
+                        fileSize: chunk.fileSize,
+                        size: chunk.size,
                         isLastChunk: chunk.index === chunk.total - 1
                     };
 
-                    console.log(`📤 Sending chunk ${chunk.index + 1}/${chunk.total}`, {
-                        checksum: chunk.checksum,
-                        fileName: chunk.fileName,
-                        dataSize: chunk.data.byteLength
-                    });
+                    console.log(`📤 Sending chunk ${chunk.index + 1}/${chunk.total}`);
 
                     const messageSent = this.sendWebSocketMessage(chunkMessage);
 
@@ -128,8 +147,8 @@ class FileTransfer {
                         chunkSent = true;
                         transfer.sentChunks++;
                         
-                        // Update progress
-                        this.updateTransferProgress(fileId, transfer.sentChunks, chunk.total);
+                        // ✅ FIXED: Update progress for each chunk
+                        this.updateTransferProgress(fileId, transfer.sentChunks, totalChunks);
                         console.log(`✅ Sent chunk ${chunk.index + 1}/${chunk.total}`);
                         
                         // Wait for acknowledgment with timeout
@@ -170,7 +189,7 @@ class FileTransfer {
         console.log(`📥 File transfer request: ${fileName} (${fileSize} bytes, ${totalChunks} chunks)`);
         
         return new Promise((resolve) => {
-            const accept = confirm(`Receive file: ${fileName} (${this.chunkingManager.formatFileSize(fileSize)})?`);
+            const accept = confirm(`Receive file: ${fileName} (${this.formatFileSize(fileSize)})?`);
             
             if (accept) {
                 // Initialize chunk tracking with ALL required data
@@ -182,10 +201,11 @@ class FileTransfer {
                 
                 this.chunkingManager.addReceivedChunk(fileId, initialChunkData);
                 
-                // Show file info in UI
-                if (this.showFileInfo) {
-                    this.showFileInfo(fileName, fileSize, totalChunks);
-                }
+                // ✅ FIXED: Show file info in UI
+                this.showFileInfo(fileName, fileSize, totalChunks);
+                
+                // Show initial receive progress
+                this.updateReceiveProgress(fileId, 0, totalChunks);
                 
                 console.log(`✅ Accepted file transfer: ${fileId}`);
                 resolve(true);
@@ -196,14 +216,11 @@ class FileTransfer {
         });
     }
 
-    // ✅ FIXED: Handle incoming file chunk with proper data extraction
+    // ✅ FIXED: Handle incoming file chunk with progress updates
     async handleFileChunk(data) {
         console.log('📥 Received file chunk data:', {
             chunkIndex: data.chunkIndex,
-            totalChunks: data.totalChunks,
-            hasChecksum: data.checksum !== undefined,
-            hasFileName: data.fileName !== undefined,
-            dataSize: data.data?.length
+            totalChunks: data.totalChunks
         });
 
         const { fileId, chunkIndex, data: chunkData, checksum, totalChunks, fileName, fileSize, size } = data;
@@ -211,23 +228,18 @@ class FileTransfer {
         try {
             const arrayBuffer = this.base64ToArrayBuffer(chunkData);
             
-            // ✅ FIXED: Create complete chunk object with ALL data
             const chunk = {
                 index: chunkIndex,
                 total: totalChunks,
                 data: arrayBuffer,
                 size: size || arrayBuffer.byteLength,
-                checksum: checksum, // ✅ Now this should be defined
+                checksum: checksum,
                 fileId: fileId,
-                fileName: fileName, // ✅ Now this should be defined
-                fileSize: fileSize  // ✅ Now this should be defined
+                fileName: fileName,
+                fileSize: fileSize
             };
 
-            console.log(`🔍 Processing chunk ${chunkIndex}`, {
-                checksum: chunk.checksum,
-                fileName: chunk.fileName,
-                dataSize: chunk.data.byteLength
-            });
+            console.log(`🔍 Processing chunk ${chunkIndex}`);
             
             // Validate chunk integrity
             const isValid = await this.chunkingManager.validateChunkIntegrity(chunk);
@@ -244,7 +256,7 @@ class FileTransfer {
             // Send acknowledgment
             this.sendChunkAck(fileId, chunkIndex, true);
             
-            // Update progress
+            // ✅ FIXED: Update receive progress
             this.updateReceiveProgress(fileId, receivedCount, totalChunks);
             console.log(`📥 Received chunk ${chunkIndex + 1}/${totalChunks}`);
             
@@ -261,10 +273,6 @@ class FileTransfer {
         console.log(`📦 File transfer ended: ${fileId}`);
         
         try {
-            // Debug chunk status
-            const status = this.chunkingManager.debugChunkStatus(fileId);
-            console.log('🔍 Final chunk status:', status);
-            
             if (this.chunkingManager.isFileComplete(fileId)) {
                 console.log(`✅ All chunks received for ${fileId}, reassembling...`);
                 await this.reassembleAndDownloadFile(fileId);
@@ -277,6 +285,9 @@ class FileTransfer {
                 });
                 
                 console.log(`🎉 File transfer completed successfully: ${fileId}`);
+                
+                // Reset receive progress
+                this.updateReceiveProgress(fileId, 0, 1);
             } else {
                 console.error('❌ File transfer incomplete - missing chunks');
                 this.chunkingManager.debugChunkStatus(fileId);
@@ -378,6 +389,104 @@ class FileTransfer {
         });
     }
 
+    // ✅ NEW: UI Methods for Progress Display
+    showFileInfo(fileName, fileSize, totalChunks = 0) {
+        console.log(`📄 File Info: ${fileName} (${fileSize} bytes, ${totalChunks} chunks)`);
+        
+        // Update UI with file info
+        if (this.uiManager) {
+            this.uiManager.showFileInfo(fileName, fileSize, totalChunks);
+        } else {
+            // Fallback direct DOM update
+            const fileNameElement = document.getElementById('currentFileName');
+            const fileSizeElement = document.getElementById('currentFileSize');
+            const fileChunksElement = document.getElementById('currentFileChunks');
+            const fileInfoElement = document.getElementById('fileInfo');
+            
+            if (fileNameElement) fileNameElement.textContent = fileName;
+            if (fileSizeElement) fileSizeElement.textContent = this.formatFileSize(fileSize);
+            if (fileChunksElement) fileChunksElement.textContent = totalChunks;
+            if (fileInfoElement) fileInfoElement.classList.remove('hidden');
+        }
+    }
+
+    updateTransferProgress(fileId, currentChunk, totalChunks) {
+        const percentage = Math.round((currentChunk / totalChunks) * 100);
+        console.log(`📤 Send Progress: ${currentChunk}/${totalChunks} (${percentage}%)`);
+        
+        if (this.uiManager) {
+            console.log('✅ Updating send progress via UI Manager');
+            this.uiManager.updateSendProgress(currentChunk, totalChunks);
+        } else {
+            // ✅ FIXED: Direct DOM fallback
+            this.updateProgressBar('send', percentage, currentChunk, totalChunks);
+        }
+    }
+    
+    updateReceiveProgress(fileId, receivedChunks, totalChunks) {
+        const percentage = Math.round((receivedChunks / totalChunks) * 100);
+        console.log(`📥 Receive Progress: ${receivedChunks}/${totalChunks} (${percentage}%)`);
+        
+        if (this.uiManager) {
+            console.log('✅ Updating receive progress via UI Manager');
+            this.uiManager.updateReceiveProgress(receivedChunks, totalChunks);
+        } else {
+            // ✅ FIXED: Direct DOM fallback
+            this.updateProgressBar('receive', percentage, receivedChunks, totalChunks);
+        }
+    }
+
+    // ✅ NEW: Direct DOM progress updates (always works)
+    updateProgressBar(type, percentage, current, total) {
+        const progressBar = document.getElementById(`${type}Progress`);
+        const progressText = document.getElementById(`${type}ProgressText`);
+        
+        console.log(`🎯 Updating ${type} progress bar:`, percentage + '%', `Element found:`, !!progressBar);
+        
+        if (progressBar) {
+            progressBar.style.width = percentage + '%';
+            console.log(`✅ ${type} progress bar updated to: ${percentage}%`);
+            
+            // Change color based on progress
+            if (percentage === 100) {
+                progressBar.style.background = 'var(--success)';
+            } else if (percentage > 75) {
+                progressBar.style.background = 'var(--accent-primary)';
+            }
+        } else {
+            console.error(`❌ ${type}Progress element not found!`);
+        }
+        
+        if (progressText) {
+            progressText.textContent = `${percentage}% (${current}/${total})`;
+        }
+    }
+
+    // ✅ NEW: Format file size utility
+    formatFileSize(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    // ✅ NEW: Show transfer error
+    showTransferError(message) {
+        const progressText = document.getElementById('sendProgressText');
+        if (progressText) {
+            progressText.textContent = `Error: ${message}`;
+            progressText.style.color = 'var(--error)';
+        }
+        
+        const progressBar = document.getElementById('sendProgress');
+        if (progressBar) {
+            progressBar.style.background = 'var(--error)';
+        }
+        
+        alert(`Transfer failed: ${message}`);
+    }
+
     // Utility methods
     arrayBufferToBase64(buffer) {
         const bytes = new Uint8Array(buffer);
@@ -425,30 +534,8 @@ class FileTransfer {
             
             const fileItem = document.createElement('div');
             fileItem.className = 'file-item';
-            fileItem.textContent = `${fileName} (${this.chunkingManager.formatFileSize(fileSize)})`;
+            fileItem.textContent = `${fileName} (${this.formatFileSize(fileSize)})`;
             receivedFiles.appendChild(fileItem);
-        }
-    }
-
-    updateTransferProgress(fileId, currentChunk, totalChunks) {
-        console.log(`📤 Progress Update - Send: ${currentChunk}/${totalChunks} (${Math.round((currentChunk / totalChunks) * 100)}%)`);
-        
-        if (this.modules?.uiManager) {
-            console.log('✅ UI Manager found, updating send progress...');
-            this.modules.uiManager.updateSendProgress(currentChunk, totalChunks);
-        } else {
-            console.error('❌ UI Manager not available for progress updates');
-        }
-    }
-    
-    updateReceiveProgress(fileId, receivedChunks, totalChunks) {
-        console.log(`📥 Progress Update - Receive: ${receivedChunks}/${totalChunks} (${Math.round((receivedChunks / totalChunks) * 100)}%)`);
-        
-        if (this.modules?.uiManager) {
-            console.log('✅ UI Manager found, updating receive progress...');
-            this.modules.uiManager.updateReceiveProgress(receivedChunks, totalChunks);
-        } else {
-            console.error('❌ UI Manager not available for progress updates');
         }
     }
 }

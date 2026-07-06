@@ -1,3 +1,4 @@
+// public/modules/connection-manager.js
 class ConnectionManager {
     constructor(socket) {
         this.socket = socket;
@@ -10,8 +11,18 @@ class ConnectionManager {
         this.onDisconnected = null;
         this.onUserIdReceived = null;
         
-        // Add reference to UI manager
-        this.uiManager = window.sableShare?.modules?.uiManager;
+        // Better UI manager initialization
+        this.uiManager = null;
+        
+        // Initialize UI manager after a short delay to ensure it's loaded
+        setTimeout(() => {
+            this.uiManager = window.sableShare?.modules?.uiManager;
+            if (this.uiManager) {
+                console.log('✅ UI Manager loaded in ConnectionManager');
+            } else {
+                console.warn('⚠️ UI Manager not found, will use direct DOM manipulation');
+            }
+        }, 1000);
     }
 
     getStatus() {
@@ -22,6 +33,7 @@ class ConnectionManager {
             isConnected: !!this.connectedPeerId
         };
     }
+
     async initializeUser() {
         return new Promise((resolve) => {
             this.socket.on('user-id', (userId) => {
@@ -37,6 +49,9 @@ class ConnectionManager {
     }
 
     async connectToPeer(peerId) {
+        console.log('🔗 connectToPeer called with:', peerId);
+        console.log('📱 UI Manager available:', !!this.uiManager);
+        
         if (this.isConnectionInProgress) {
             throw new Error('Connection already in progress');
         }
@@ -53,7 +68,8 @@ class ConnectionManager {
         return new Promise((resolve, reject) => {
             const timeout = setTimeout(() => {
                 this.isConnectionInProgress = false;
-                this.updateStatus('Timeout');
+                this.updateStatus('Connection timeout');
+                this.updateUIForDisconnectedState();
                 reject(new Error('Connection timeout'));
             }, 30000);
 
@@ -65,7 +81,7 @@ class ConnectionManager {
                     this.isConnectionInProgress = false;
                     this.updateStatus('Connected');
                     
-                    // ✅ ADD THIS: Update UI when connection is accepted
+                    // Update UI when connection is accepted
                     this.updateUIForConnectedState();
                     
                     resolve();
@@ -78,7 +94,8 @@ class ConnectionManager {
                     this.isConnectionInProgress = false;
                     this.socket.off('connection-accepted', onAccepted);
                     this.socket.off('connection-rejected', onRejected);
-                    this.updateStatus('Rejected');
+                    this.updateStatus('Connection rejected');
+                    this.updateUIForDisconnectedState();
                     reject(new Error('Connection rejected'));
                 }
             };
@@ -99,7 +116,7 @@ class ConnectionManager {
                 });
                 this.updateStatus('Accepted');
                 
-                // ✅ ADD THIS: Update UI when accepting connection request
+                // Update UI when accepting connection request
                 this.updateUIForConnectedState();
                 
                 resolve(true);
@@ -109,28 +126,55 @@ class ConnectionManager {
                     rejectorId: this.userId
                 });
                 this.updateStatus('Rejected');
+                this.updateUIForDisconnectedState();
                 resolve(false);
             }
         });
     }
 
-    // ✅ ADD THIS NEW METHOD
+    // ✅ IMPROVED UI UPDATE METHOD
     updateUIForConnectedState() {
+        console.log('🔄 Updating UI for connected state...');
+        
+        // Method 1: Direct DOM manipulation (will work immediately)
+        const fileTransferSection = document.getElementById('fileTransferSection');
+        const peerNameElement = document.getElementById('connectedPeerName');
+        const statusElement = document.getElementById('connectionStatus');
+        const statusText = document.querySelector('#connectionStatus .status-text');
+        
+        if (fileTransferSection) {
+            fileTransferSection.classList.remove('hidden');
+            console.log('✅ File transfer section shown');
+        }
+        
+        if (peerNameElement) {
+            peerNameElement.textContent = this.connectedPeerId || 'Connected Peer';
+            console.log('✅ Peer name updated:', this.connectedPeerId);
+        }
+        
+        if (statusElement && statusText) {
+            statusElement.className = 'connection-status connected';
+            statusText.textContent = 'Connected ✓';
+            console.log('✅ Status updated to Connected');
+        }
+        
+        // Method 2: Try the UI manager if available
         if (this.uiManager) {
-            console.log('🔄 Updating UI for connected state...');
+            console.log('🎯 Using UI Manager for updates');
             this.uiManager.showFileTransferSection();
             this.uiManager.updateConnectedPeerName(this.connectedPeerId);
             this.uiManager.updateConnectionStatus('Connected ✓');
         } else {
-            // Fallback: try to get UI manager from global scope
+            // Try to get UI manager from global scope
             const ss = window.sableShare;
-            if (ss && ss.modules.uiManager) {
+            if (ss && ss.modules && ss.modules.uiManager) {
                 this.uiManager = ss.modules.uiManager;
                 this.uiManager.showFileTransferSection();
                 this.uiManager.updateConnectedPeerName(this.connectedPeerId);
                 this.uiManager.updateConnectionStatus('Connected ✓');
+                console.log('✅ UI Manager found and used');
             } else {
-                console.warn('⚠️ UI Manager not available for connection state update');
+                console.warn('⚠️ UI Manager not available, using direct DOM manipulation');
             }
         }
         
@@ -138,20 +182,135 @@ class ConnectionManager {
         if (this.onConnected) {
             this.onConnected(this.connectedPeerId);
         }
+        
+        // Show success message
+        this.showNotification('Connected successfully!', 'success');
+    }
+
+    // ✅ NEW METHOD: Update UI for disconnected state
+    updateUIForDisconnectedState() {
+        console.log('🔄 Updating UI for disconnected state...');
+        
+        // Direct DOM manipulation
+        const fileTransferSection = document.getElementById('fileTransferSection');
+        const peerNameElement = document.getElementById('connectedPeerName');
+        const statusElement = document.getElementById('connectionStatus');
+        const statusText = document.querySelector('#connectionStatus .status-text');
+        
+        if (fileTransferSection) {
+            fileTransferSection.classList.add('hidden');
+            console.log('✅ File transfer section hidden');
+        }
+        
+        if (peerNameElement) {
+            peerNameElement.textContent = '-';
+        }
+        
+        if (statusElement && statusText) {
+            statusElement.className = 'connection-status disconnected';
+            statusText.textContent = 'Disconnected';
+        }
+        
+        // Reset progress bars
+        this.resetProgressBars();
+        
+        // Try UI manager
+        if (this.uiManager) {
+            this.uiManager.hideFileTransferSection();
+            this.uiManager.updateConnectionStatus('Disconnected');
+        }
+        
+        // Call disconnected callback
+        if (this.onDisconnected) {
+            this.onDisconnected();
+        }
+    }
+
+    // ✅ NEW METHOD: Reset progress bars
+    resetProgressBars() {
+        const sendProgress = document.getElementById('sendProgress');
+        const receiveProgress = document.getElementById('receiveProgress');
+        const sendProgressText = document.getElementById('sendProgressText');
+        const receiveProgressText = document.getElementById('receiveProgressText');
+        const fileInfo = document.getElementById('fileInfo');
+        
+        if (sendProgress) sendProgress.style.width = '0%';
+        if (receiveProgress) receiveProgress.style.width = '0%';
+        if (sendProgressText) sendProgressText.textContent = '0%';
+        if (receiveProgressText) receiveProgressText.textContent = '0%';
+        if (fileInfo) fileInfo.classList.add('hidden');
+        
+        // Reset colors
+        if (sendProgress) sendProgress.style.background = '';
+        if (receiveProgress) receiveProgress.style.background = '';
+    }
+
+    // ✅ NEW METHOD: Show notification
+    showNotification(message, type = 'info') {
+        // Create notification element
+        const notification = document.createElement('div');
+        notification.textContent = message;
+        notification.style.position = 'fixed';
+        notification.style.top = '20px';
+        notification.style.right = '20px';
+        notification.style.padding = '15px';
+        notification.style.borderRadius = '5px';
+        notification.style.color = 'white';
+        notification.style.zIndex = '1000';
+        notification.style.fontWeight = 'bold';
+        
+        if (type === 'success') {
+            notification.style.background = 'var(--success)';
+        } else if (type === 'error') {
+            notification.style.background = 'var(--error)';
+        } else {
+            notification.style.background = 'var(--accent-primary)';
+        }
+        
+        document.body.appendChild(notification);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.parentNode.removeChild(notification);
+            }
+        }, 3000);
     }
 
     updateStatus(status) {
         console.log('🔗 Status:', status);
+        
+        // Update status in UI directly
+        const statusElement = document.getElementById('connectionStatus');
+        const statusText = document.querySelector('#connectionStatus .status-text');
+        
+        if (statusElement && statusText && !statusText.textContent.includes('Connected')) {
+            statusText.textContent = status;
+            statusElement.style.background = 'rgba(245, 158, 11, 0.1)';
+            statusElement.style.borderColor = 'var(--warning)';
+            statusElement.style.color = 'var(--warning)';
+        }
+        
         if (this.onStatusChange) {
             this.onStatusChange(status);
         }
     }
 
     cleanupConnection() {
+        console.log('🧹 Cleaning up connection...');
         this.connectedPeerId = null;
         this.isConnectionInProgress = false;
+        this.updateUIForDisconnectedState();
+        
         if (this.onDisconnected) {
             this.onDisconnected();
         }
+    }
+
+    // ✅ NEW METHOD: Force refresh UI manager
+    refreshUIManager() {
+        this.uiManager = window.sableShare?.modules?.uiManager;
+        console.log('🔄 UI Manager refreshed:', !!this.uiManager);
+        return this.uiManager;
     }
 }
